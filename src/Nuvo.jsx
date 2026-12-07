@@ -1,12 +1,28 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import AuroraBg from './components/AuroraBg';
-import './components/AuroraBg.css';
+import './nuvo.css';
+
+const Sun = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </svg>
+);
+
+const Moon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+  </svg>
+);
 
 export default function Nuvo() {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
   const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('nuvo-theme') === 'clair' ? 'clair' : 'base'; } catch (e) { return 'base'; }
+  });
+  const clair = theme === 'clair';
   const abortRef = useRef(null);
   const debounceRef = useRef(null);
 
@@ -89,6 +105,10 @@ export default function Nuvo() {
   }, []);
 
   useEffect(() => {
+    try { localStorage.setItem('nuvo-theme', theme); } catch (e) { /* stockage indisponible */ }
+  }, [theme]);
+
+  useEffect(() => {
     return () => {
       if (abortRef.current) abortRef.current.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -114,67 +134,92 @@ export default function Nuvo() {
   }), { kcal: 0, prot: 0, gluc: 0, lip: 0, sel: 0 });
 
   return (
-    <>
-      <AuroraBg />
-      <div style={{ maxWidth: 600, margin: '0 auto', padding: 20, fontFamily: 'system-ui, -apple-system', position: 'relative', zIndex: 1 }}>
-        <h1 style={{ margin: '0 0 5px 0' }}>NUVO v8</h1>
-        <p style={{ margin: '0 0 20px 0', color: '#666' }}>Nutrition Tracker · Local + OpenFoodFacts</p>
+    <div className="nv" data-theme={clair ? 'clair' : undefined}>
+      <header className="nv-top">
+        <div className="nv-wrap">
+          <div className="nv-mark">Nuvo<em>V8</em></div>
+          <button
+            className="nv-sw"
+            onClick={() => setTheme(clair ? 'base' : 'clair')}
+            aria-pressed={clair}
+            aria-label={clair ? 'Passer en mode sombre' : 'Passer en mode clair'}
+          >
+            {clair ? <Moon /> : <Sun />}
+          </button>
+        </div>
+      </header>
 
-        <input
-          type="text"
-          placeholder="Search foods..."
-          value={search}
-          onChange={(e) => handleSearch(e.target.value)}
-          style={{ width: '100%', padding: 10, fontSize: 16, marginBottom: 15, borderRadius: 6, border: '1px solid #ddd', boxSizing: 'border-box' }}
-        />
+      <main className="nv-main">
+        <div className="nv-wrap">
+          <h1 className="nv-h1">Suivi nutritionnel</h1>
+          <p className="nv-sub">Base locale + OpenFoodFacts</p>
 
-        {loading && <p style={{ color: '#999' }}>Searching...</p>}
+          <input
+            className="nv-input"
+            type="text"
+            placeholder="Rechercher un aliment…"
+            aria-label="Rechercher un aliment"
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+          />
 
-        {results.length > 0 && (
-          <div style={{ marginBottom: 20, background: '#fafafa', padding: 15, borderRadius: 6 }}>
-            <h3 style={{ marginTop: 0, marginBottom: 10 }}>Results ({results.length})</h3>
-            {results.map(f => (
-              <div key={f.id} style={{ padding: 10, marginBottom: 8, background: '#fff', border: '1px solid #e0e0e0', borderRadius: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <strong>{f.name}</strong>
-                  <div style={{ fontSize: 12, color: f.cat === 'OpenFoodFacts' ? '#f57c00' : '#999' }}>{f.cat}</div>
-                </div>
-                <button onClick={() => add(f)} style={{ padding: '6px 12px', background: '#007bff', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', whiteSpace: 'nowrap' }}>Add</button>
+          {loading && <p className="nv-status" aria-live="polite">Recherche…</p>}
+
+          {results.length > 0 && (
+            <section className="nv-card">
+              <div className="nv-card-h">
+                <span>Résultats</span>
+                <span>{results.length}</span>
               </div>
-            ))}
-          </div>
-        )}
-
-        <div style={{ background: '#f9f9f9', padding: 15, borderRadius: 6, marginBottom: 20 }}>
-          <h3 style={{ marginTop: 0 }}>Selected ({selected.length})</h3>
-          {selected.length === 0 ? (
-            <p style={{ color: '#999' }}>Add foods...</p>
-          ) : (
-            selected.map(f => (
-              <div key={f.id} style={{ padding: 10, marginBottom: 8, background: '#e8f5e9', border: '1px solid #c8e6c9', borderRadius: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ flex: 1 }}>
-                  <strong>{f.name}</strong>
-                  <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>{f.kcal}kcal · P:{f.prot}g G:{f.gluc}g L:{f.lip}g Sel:{f.sel}g</div>
+              {results.map(f => (
+                <div className="nv-row" key={f.id}>
+                  <div className="nv-info">
+                    <strong className="nv-name">{f.name}</strong>
+                    <div className="nv-meta">
+                      <span className={f.cat === 'OpenFoodFacts' ? 'nv-tag' : undefined}>{f.cat}</span>
+                    </div>
+                  </div>
+                  <button className="nv-btn" onClick={() => add(f)}>Ajouter</button>
                 </div>
-                <button onClick={() => remove(f.id)} style={{ padding: '5px 10px', background: '#dc3545', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', marginLeft: 10 }}>×</button>
+              ))}
+            </section>
+          )}
+
+          <section className="nv-card">
+            <div className="nv-card-h">
+              <span>Sélection</span>
+              <span>{selected.length}</span>
+            </div>
+            {selected.length === 0 ? (
+              <p className="nv-empty">Aucun aliment ajouté.</p>
+            ) : (
+              selected.map(f => (
+                <div className="nv-row" key={f.id}>
+                  <div className="nv-info">
+                    <strong className="nv-name">{f.name}</strong>
+                    <div className="nv-meta">{f.kcal} kcal · P {f.prot} g · G {f.gluc} g · L {f.lip} g · Sel {f.sel} g</div>
+                  </div>
+                  <button className="nv-btn nv-btn--ghost" onClick={() => remove(f.id)} aria-label={`Retirer ${f.name}`}>×</button>
+                </div>
+              ))
+            )}
+          </section>
+
+          {selected.length > 0 && (
+            <section className="nv-card">
+              <div className="nv-card-h">
+                <span>Totaux</span>
+                <span>somme pour 100 g</span>
               </div>
-            ))
+              <div className="nv-tot"><span className="nv-tot-l">Énergie (kcal)</span><span className="nv-tot-v">{totals.kcal}</span></div>
+              <div className="nv-tot"><span className="nv-tot-l">Protéines (g)</span><span className="nv-tot-v">{totals.prot.toFixed(1)}</span></div>
+              <div className="nv-tot"><span className="nv-tot-l">Glucides (g)</span><span className="nv-tot-v">{totals.gluc.toFixed(1)}</span></div>
+              <div className="nv-tot"><span className="nv-tot-l">Lipides (g)</span><span className="nv-tot-v">{totals.lip.toFixed(1)}</span></div>
+              <div className="nv-tot"><span className="nv-tot-l">Sel (g)</span><span className="nv-tot-v">{totals.sel.toFixed(2)}</span></div>
+            </section>
           )}
         </div>
-
-        {selected.length > 0 && (
-          <div style={{ padding: 15, background: '#fff3cd', border: '1px solid #ffc107', borderRadius: 6 }}>
-            <h3 style={{ marginTop: 0 }}>Daily Totals (per 100g each)</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div><div style={{ fontSize: 12, color: '#666' }}>Énergie (kcal)</div><div style={{ fontSize: 18, fontWeight: 'bold' }}>{totals.kcal}</div></div>
-              <div><div style={{ fontSize: 12, color: '#666' }}>Protéines (g)</div><div style={{ fontSize: 18, fontWeight: 'bold' }}>{totals.prot.toFixed(1)}</div></div>
-              <div><div style={{ fontSize: 12, color: '#666' }}>Glucides (g)</div><div style={{ fontSize: 18, fontWeight: 'bold' }}>{totals.gluc.toFixed(1)}</div></div>
-              <div><div style={{ fontSize: 12, color: '#666' }}>Lipides (g)</div><div style={{ fontSize: 18, fontWeight: 'bold' }}>{totals.lip.toFixed(1)}</div></div>
-              <div><div style={{ fontSize: 12, color: '#666' }}>Sel (g)</div><div style={{ fontSize: 18, fontWeight: 'bold' }}>{totals.sel.toFixed(2)}</div></div>
-            </div>
-          </div>
-        )}
-      </div>
-    </>
+      </main>
+    </div>
   );
 }
