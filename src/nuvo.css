@@ -65,10 +65,13 @@
 }
 .nv-sub { margin: 0 0 24px; color: var(--trace); font-size: 15px; line-height: 1.5; }
 
+.nv-search { display: flex; gap: 8px; margin-bottom: 20px; }
+.nv-search .nv-input { flex: 1; min-width: 0; }
+
 .nv-input {
   width: 100%;
   padding: 13px 14px;
-  margin-bottom: 20px;
+  margin-bottom: 0;
   font: inherit;
   font-size: 16px;
   color: var(--encre);
@@ -120,6 +123,13 @@
 .nv-btn:active { transform: scale(.96); }
 .nv-btn--ghost { color: var(--trace); background: none; border-color: var(--rule); }
 .nv-btn--ghost:hover { color: var(--encre); border-color: var(--encre); opacity: 1; }
+
+.nv-btn--scan { display: flex; align-items: center; gap: 8px; }
+
+.nv-scan { position: fixed; inset: 0; z-index: 99; background: var(--eau); overflow-y: auto; overscroll-behavior: contain; }
+.nv-scan-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; margin-bottom: 16px; border-bottom: 1px solid var(--rule); }
+.nv-scan-title { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--trace); }
+.nv-video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--sel); border: 1px solid var(--rule); margin-bottom: 12px; }
 
 .nv-empty { margin: 0; padding: 14px 0 16px; color: var(--trace); }
 

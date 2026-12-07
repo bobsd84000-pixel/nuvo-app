@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import './nuvo.css';
+import Scanner from './Scanner';
 
 const Sun = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -14,6 +15,12 @@ const Moon = () => (
   </svg>
 );
 
+const Barcode = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M3 5v14M7 5v14M11 5v14M15 5v9M19 5v14M15 18v1M21 5v14" />
+  </svg>
+);
+
 export default function Nuvo() {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
@@ -23,6 +30,8 @@ export default function Nuvo() {
     try { return localStorage.getItem('nuvo-theme') === 'clair' ? 'clair' : 'base'; } catch (e) { return 'base'; }
   });
   const clair = theme === 'clair';
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanMsg, setScanMsg] = useState('');
   const abortRef = useRef(null);
   const debounceRef = useRef(null);
 
@@ -109,6 +118,12 @@ export default function Nuvo() {
   }, [theme]);
 
   useEffect(() => {
+    if (!scanMsg) return undefined;
+    const t = setTimeout(() => setScanMsg(''), 6000);
+    return () => clearTimeout(t);
+  }, [scanMsg]);
+
+  useEffect(() => {
     return () => {
       if (abortRef.current) abortRef.current.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -133,6 +148,35 @@ export default function Nuvo() {
     sel: a.sel + f.sel,
   }), { kcal: 0, prot: 0, gluc: 0, lip: 0, sel: 0 });
 
+  const handleCode = async (code) => {
+    setScanOpen(false);
+    setScanMsg('Recherche du produit…');
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=code,product_name,nutriments`);
+      const data = await res.json();
+      const p = data.product;
+      if (data.status !== 1 || !p || !p.product_name || !p.nutriments) {
+        setScanMsg(`Produit introuvable : ${code}`);
+        return;
+      }
+      const n = p.nutriments;
+      const food = {
+        id: `off-${p.code || code}`,
+        name: p.product_name,
+        cat: 'OpenFoodFacts',
+        kcal: Math.round(n['energy-kcal_100g'] || 0),
+        prot: +(n.proteins_100g || 0).toFixed(1),
+        gluc: +(n.carbohydrates_100g || 0).toFixed(1),
+        lip: +(n.fat_100g || 0).toFixed(1),
+        sel: +(n.salt_100g || 0).toFixed(2),
+      };
+      setSelected(prev => (prev.find(x => x.id === food.id) ? prev : [...prev, food]));
+      setScanMsg(`Ajouté : ${food.name}`);
+    } catch (e) {
+      setScanMsg('Recherche impossible. Vérifie la connexion.');
+    }
+  };
+
   return (
     <div className="nv" data-theme={clair ? 'clair' : undefined}>
       <header className="nv-top">
@@ -154,16 +198,23 @@ export default function Nuvo() {
           <h1 className="nv-h1">Suivi nutritionnel</h1>
           <p className="nv-sub">Base locale + OpenFoodFacts</p>
 
-          <input
-            className="nv-input"
-            type="text"
-            placeholder="Rechercher un aliment…"
-            aria-label="Rechercher un aliment"
-            value={search}
-            onChange={(e) => handleSearch(e.target.value)}
-          />
+          <div className="nv-search">
+            <input
+              className="nv-input"
+              type="text"
+              placeholder="Rechercher un aliment…"
+              aria-label="Rechercher un aliment"
+              value={search}
+              onChange={(e) => handleSearch(e.target.value)}
+            />
+            <button className="nv-btn nv-btn--scan" onClick={() => setScanOpen(true)}>
+              <Barcode />
+              <span>Scanner</span>
+            </button>
+          </div>
 
           {loading && <p className="nv-status" aria-live="polite">Recherche…</p>}
+          {scanMsg && <p className="nv-status" aria-live="polite">{scanMsg}</p>}
 
           {results.length > 0 && (
             <section className="nv-card">
@@ -220,6 +271,8 @@ export default function Nuvo() {
           )}
         </div>
       </main>
+
+      {scanOpen && <Scanner onCode={handleCode} onClose={() => setScanOpen(false)} />}
     </div>
   );
 }
